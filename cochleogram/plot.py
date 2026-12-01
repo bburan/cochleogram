@@ -1,7 +1,12 @@
+from matplotlib import patches as mpatches
+from matplotlib import path as mpath
 from matplotlib import pyplot as plt
 from matplotlib import patheffects as path_effects
 from matplotlib import transforms
 import numpy as np
+
+from cochleogram.config import CELLS, CELL_COLORS
+from cochleogram.util import make_plot_path
 
 
 def _plot_piece(ax, piece, xo, yo, xmax, ymax, freq_map=None, freq_spiral=None,
@@ -141,3 +146,130 @@ def plot_tile(ax, tile, **kwargs):
               transform=tile.get_image_transform() + ax.transData,
               extent=tile.get_image_extent(),
               **kwargs)
+
+
+def _plot_cell_count_panel(ax, piece, channels=None):
+    '''
+    Draw the max-projected image of a piece (or ROI tile) with each row's
+    spiral, marked cells and excluded segments. The image is drawn with its
+    lower left corner at the origin. Returns the width and height of the image
+    in microns.
+    '''
+    tile = piece.merge_tiles()
+    img = tile.get_image(channels=channels)
+    extent = tile.get_image_extent()
+    xr, yr = extent[0], extent[2]
+    xe = extent[1] - extent[0]
+    ye = extent[3] - extent[2]
+    t = tile.get_image_transform() + ax.transData
+    ax.imshow(img.swapaxes(0, 1), origin='lower', extent=(0, xe, 0, ye),
+              transform=t)
+
+    for cell in CELLS:
+        color = CELL_COLORS[cell]
+        spiral = piece.spirals[cell]
+
+        xi, yi = spiral.interpolate()
+        if len(xi) > 0:
+            ax.plot(np.subtract(xi, xr), np.subtract(yi, yr), '-',
+                    color=color, lw=1.5, zorder=5)
+
+        if spiral.exclude:
+            exc_path = make_plot_path(spiral, spiral.exclude)
+            verts = exc_path.vertices - [xr, yr]
+            if len(verts):
+                patch = mpatches.PathPatch(
+                    mpath.Path(verts, exc_path.codes),
+                    facecolor='salmon', alpha=0.4, zorder=6, edgecolor='none')
+                ax.add_patch(patch)
+
+        cx, cy = piece.cells[cell].get_nodes()
+        if len(cx):
+            ax.plot(np.subtract(cx, xr), np.subtract(cy, yr), '.',
+                    color=color, ms=3, zorder=7)
+
+    return xe, ye
+
+
+def _plot_cell_count_grid(items, labels, channels=None, figsize=(11, 8.5)):
+    '''
+    Lay out pieces (or ROI tiles) in a grid with one panel per item. All panels
+    share the same scale so that pieces can be compared to each other. Each
+    panel is titled with its label, and rows marked as unratable are listed
+    below the panel.
+    '''
+    n = len(items)
+    if n == 0:
+        raise ValueError('Nothing to plot')
+    # Choose the number of columns so that the grid roughly matches the aspect
+    # ratio of the page.
+    ncols = min(n, int(np.ceil(np.sqrt(n * figsize[0] / figsize[1]))))
+    nrows = int(np.ceil(n / ncols))
+    figure, axes = plt.subplots(nrows, ncols, figsize=figsize,
+                                layout='constrained', squeeze=False)
+    axes = axes.ravel()
+
+    sizes = []
+    for ax, item, label in zip(axes, items, labels):
+        sizes.append(_plot_cell_count_panel(ax, item, channels))
+        ax.set_title(label, fontsize=8)
+        for i, (cell, reason) in enumerate(sorted(item.unratable.items())):
+            ax.annotate(f'{cell}: {reason}', xy=(0.5, 0),
+                        xycoords='axes fraction',
+                        xytext=(0, -4 - i * 9), textcoords='offset points',
+                        ha='center', va='top', fontsize=6,
+                        color=CELL_COLORS[cell], annotation_clip=False)
+
+    # Use the same span for every panel so that all are drawn to scale.
+    width = max(s[0] for s in sizes)
+    height = max(s[1] for s in sizes)
+    for ax, (xe, ye) in zip(axes, sizes):
+        x_pad = (width - xe) / 2
+        y_pad = (height - ye) / 2
+        ax.axis([-x_pad, xe + x_pad, -y_pad, ye + y_pad])
+        ax.set_aspect('equal')
+        ax.set_facecolor('k')
+        ax.set_xticks([])
+        ax.set_yticks([])
+    for ax in axes[n:]:
+        ax.set_visible(False)
+
+    handles = [mpatches.Patch(color=CELL_COLORS[c], label=c) for c in CELLS]
+    handles.append(mpatches.Patch(facecolor='salmon', alpha=0.4,
+                                  label='Excluded'))
+    figure.legend(handles=handles, loc='outside lower center', fontsize=7,
+                  ncol=len(handles), frameon=False)
+    return figure
+
+
+def _piece_label(piece):
+    label = f'Piece {piece.piece}'
+    if piece.region is not None:
+        label = f'{label} ({piece.region})'
+    return label
+
+
+def _tile_label(tile):
+    if tile.frequency is not None:
+        return f'{tile.frequency:.1f} kHz'
+    return tile.name
+
+
+def plot_cell_counts(cochlea, channels=None):
+    '''
+    Generate a figure showing every piece of a cochlea with its spirals, marked
+    cells and excluded segments. Rows marked as unratable are listed below the
+    piece.
+    '''
+    labels = [_piece_label(p) for p in cochlea.pieces]
+    return _plot_cell_count_grid(cochlea.pieces, labels, channels)
+
+
+def plot_tile_counts(collection, channels=None):
+    '''
+    Generate a figure showing every tile in a ROI (high magnification) dataset
+    with its spirals, marked cells and excluded segments. Rows marked as
+    unratable are listed below the tile.
+    '''
+    labels = [_tile_label(t) for t in collection.tiles]
+    return _plot_cell_count_grid(collection.tiles, labels, channels)

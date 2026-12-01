@@ -110,6 +110,8 @@ Configure the export:
 
 Click **Generate** to export.
 
+To check the spirals you traced, go to **File → Export cell counts**. This saves `<dataset>_cell_counts.pdf` in the save folder, with one panel per piece showing that piece's spirals, any marked cells and any excluded segments. See [Step 6 of the cell counting workflow](cell-counting.md#step-6-export-a-cell-count-review-figure) for details.
+
 ---
 
 ## Keyboard shortcuts

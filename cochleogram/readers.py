@@ -60,6 +60,31 @@ class BaseReader:
     def get_name(self):
         return self.path.stem
 
+    def save_path(self):
+        raise NotImplementedError
+
+    def save_figure(self, fig, suffix, file_format='pdf'):
+        filename = self.save_path() / f'{self.get_name()}_{suffix}.{file_format}'
+        filename.parent.mkdir(exist_ok=True)
+        fig.savefig(filename)
+        return filename
+
+    def _plot_cell_counts(self, collection, channels=None):
+        raise NotImplementedError
+
+    def export_cell_counts(self, collection, channels=None, file_format='pdf'):
+        '''
+        Save a figure showing the spirals, marked cells, excluded segments and
+        unratable rows for each piece or tile. Returns the saved filename.
+        '''
+        from matplotlib import pyplot as plt
+        fig = self._plot_cell_counts(collection, channels=channels)
+        try:
+            fig.suptitle(self.get_name())
+            return self.save_figure(fig, 'cell_counts', file_format=file_format)
+        finally:
+            plt.close(fig)
+
 
 class CochleaReader(BaseReader):
     '''
@@ -72,10 +97,9 @@ class CochleaReader(BaseReader):
     def __init__(self, path):
         self.path = Path(path)
 
-    def save_figure(self, fig, suffix, file_format='pdf'):
-        filename = self.save_path() / f'{self.get_name()}_{suffix}.{file_format}'
-        filename.parent.mkdir(exist_ok=True)
-        fig.savefig(filename)
+    def _plot_cell_counts(self, cochlea, channels=None):
+        from cochleogram import plot
+        return plot.plot_cell_counts(cochlea, channels=channels)
 
     def state_filename(self, piece):
         return self.save_path() / f'{self.path.stem}_piece_{piece.piece}_analysis.json'
@@ -260,6 +284,10 @@ class TileReader(BaseReader):
 
     def state_filename(self, obj):
         return self.save_path() / f'{obj.name}_analysis.json'
+
+    def _plot_cell_counts(self, collection, channels=None):
+        from cochleogram import plot
+        return plot.plot_tile_counts(collection, channels=channels)
 
     def load_tile(self, tile_name):
         raise NotImplementedError

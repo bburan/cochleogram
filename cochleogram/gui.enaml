@@ -796,6 +796,17 @@ enamldef CochleogramWindow(MainWindow): window:
                         log.exception(e)
                         critical(window, 'Plotting', str(e))
 
+            Action:
+                text = 'Export cell counts'
+                enabled << collection is not None
+                triggered ::
+                    try:
+                        path = reader.export_cell_counts(collection)
+                        information(window, 'Export cell counts', f'Cell counts saved to {path}.')
+                    except Exception as e:
+                        log.exception(e)
+                        critical(window, 'Export cell counts', str(e))
+
     initialized ::
         for presenter in presenters:
             deferred_call(add_dock_item, workspace, presenter)

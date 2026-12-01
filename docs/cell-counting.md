@@ -103,6 +103,21 @@ Press **Ctrl+S** or go to **File → Save analysis**.
 
 ---
 
+## Step 6: Export a cell count review figure
+
+Go to **File → Export cell counts**.
+
+This saves a one-page PDF named `<dataset>_cell_counts.pdf` in the same folder as your data. Each tile gets its own panel, labeled by frequency, showing:
+
+- the spiral traced through each row, in that row's color
+- the cells you marked, as dots in that row's color
+- excluded segments, as translucent salmon bands
+- the reason for any row marked as unratable, listed below the panel
+
+All panels are drawn at the same scale. Use the figure to double-check your counts, or to keep a record of how each tile was scored.
+
+---
+
 ## Keyboard shortcuts
 
 | Key | Action |
