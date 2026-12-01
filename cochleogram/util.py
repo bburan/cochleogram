@@ -399,7 +399,15 @@ def channels_from_filename(filename, channel_config):
 
 def load_czi(filename, max_xy=1024, dtype='uint8'):
     filename = Path(filename)
+    try:
+        return _load_czi(filename, max_xy=max_xy, dtype=dtype)
+    except Exception as e:
+        # Errors raised by libCZI do not include the filename, which makes it
+        # hard to identify the offending file when loading a folder.
+        raise IOError(f'Unable to load {filename.name}: {e}') from e
 
+
+def _load_czi(filename, max_xy=1024, dtype='uint8'):
     from aicspylibczi import CziFile
     fh = CziFile(filename)
 
