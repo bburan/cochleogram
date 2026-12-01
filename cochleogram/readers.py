@@ -40,6 +40,10 @@ class BaseReader:
 
     def load_collection(self, load_analysis=True,
                      raise_load_analysis_error=False):
+        # Maps the name of each image that could not be loaded (e.g., because
+        # the file is corrupted) to the reason. Readers that can safely do so
+        # skip these images so that the rest of the dataset can be analyzed.
+        self.skipped = {}
         collection = self._load_collection()
         if load_analysis:
             for obj in collection:
@@ -279,7 +283,20 @@ class TileReader(BaseReader):
         self.pattern = re.compile(pattern)
 
     def _load_collection(self):
-        tiles = [self.load_tile(r) for r in self.list_tiles()]
+        # Each tile is analyzed (and saved) independently, so a tile that
+        # cannot be loaded (e.g., a corrupted file) is skipped rather than
+        # preventing the rest of the dataset from being analyzed.
+        tiles = []
+        for name in self.list_tiles():
+            try:
+                tiles.append(self.load_tile(name))
+            except Exception as e:
+                log.exception(e)
+                self.skipped[name] = str(e)
+        if len(tiles) == 0 and self.skipped:
+            # Some errors (e.g., from load_czi) already include the filename.
+            details = [e if n in e else f'{n}: {e}' for n, e in self.skipped.items()]
+            raise IOError('\n\n'.join([f'Unable to load any images in {self.path}'] + details))
         return model.TileAnalysisCollection(tiles=tiles)
 
     def state_filename(self, obj):

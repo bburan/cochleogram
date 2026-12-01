@@ -140,5 +140,8 @@ Adjust the search width and spacing before running. A tighter width (e.g., 2.5 �
 **I have cells that fall between the standard OHC rows.**
 Use the Extra row (`4`) for supernumerary OHCs. Do not force them onto OHC1–3.
 
+**A warning says some images were skipped.**
+One or more image files could not be read, usually because the file is corrupted (for example, a CZI export from ZEN that was interrupted). The warning names each file and gives the reason. The other tiles load and can be analyzed and saved as usual. To include a skipped tile, re-export it from the original acquisition and reopen the folder. If none of the images can be read, the folder will not open.
+
 **A row is unusable (e.g., missing tissue, poor histology).**
 Select that row and mark it as **Unratable** in the toolbar. This excludes that specific row from counts. Each row has its own Unratable flag — marking IHC as unratable does not affect OHC counts, and vice versa.
